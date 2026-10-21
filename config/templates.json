@@ -1,0 +1,72 @@
+{
+  "facebook": {
+    "width": 1080,
+    "height": 1080,
+    "overlay": "assets/overlays/overlay_fb.png",
+    "text": {
+      "date_text": {
+        "x": 52,
+        "y": 556,
+        "size": 49,
+        "fill": "#FFFFFF",
+        "max_width": 970
+      },
+      "event_type": {
+        "x": 52,
+        "y": 598,
+        "size": 49,
+        "fill": "#4E4C4C",
+        "max_width": 970
+      },
+      "title_1": {
+        "x": 52,
+        "y": 672,
+        "size": 113,
+        "fill": "#FFFFFF",
+        "max_width": 980
+      },
+      "title_2": {
+        "x": 52,
+        "y": 777,
+        "size": 113,
+        "fill": "#FFFFFF",
+        "max_width": 980
+      }
+    }
+  },
+  "instagram": {
+    "width": 1080,
+    "height": 1350,
+    "overlay": "assets/overlays/overlay_ig.png",
+    "text": {
+      "date_text": {
+        "x": 48,
+        "y": 712,
+        "size": 49,
+        "fill": "#FFFFFF",
+        "max_width": 970
+      },
+      "event_type": {
+        "x": 52,
+        "y": 761,
+        "size": 49,
+        "fill": "#4E4C4C",
+        "max_width": 970
+      },
+      "title_1": {
+        "x": 49,
+        "y": 853,
+        "size": 113,
+        "fill": "#FFFFFF",
+        "max_width": 980
+      },
+      "title_2": {
+        "x": 49,
+        "y": 952,
+        "size": 113,
+        "fill": "#FFFFFF",
+        "max_width": 980
+      }
+    }
+  }
+}
