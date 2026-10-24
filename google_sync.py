@@ -129,6 +129,55 @@ def update_row(sheets, spreadsheet_id, row_number, changes):
     ).execute()
 
 
+
+def make_file_chip(sheet_id, row_number, column_index, url):
+    return {
+        "updateCells": {
+            "range": {
+                "sheetId": sheet_id,
+                "startRowIndex": row_number - 1,
+                "endRowIndex": row_number,
+                "startColumnIndex": column_index,
+                "endColumnIndex": column_index + 1,
+            },
+            "rows": [{
+                "values": [{
+                    "userEnteredValue": {
+                        "stringValue": "@"
+                    },
+                    "chipRuns": [{
+                        "startIndex": 0,
+                        "chip": {
+                            "richLinkProperties": {
+                                "uri": url
+                            }
+                        }
+                    }]
+                }]
+            }],
+            "fields": "userEnteredValue,chipRuns",
+        }
+    }
+
+
+def write_file_chips(
+    sheets, spreadsheet_id, row_number, fb_url, ig_url
+):
+    sheet_id = get_tab_info(
+        sheets, spreadsheet_id
+    )["sheetId"]
+
+    requests = [
+        make_file_chip(sheet_id, row_number, 10, fb_url),
+        make_file_chip(sheet_id, row_number, 11, ig_url),
+    ]
+
+    sheets.spreadsheets().batchUpdate(
+        spreadsheetId=spreadsheet_id,
+        body={"requests": requests},
+    ).execute()
+
+
 # --------------------------------------------------
 # FORMÁTOVÁNÍ TABULKY
 # --------------------------------------------------
@@ -655,7 +704,7 @@ def run_ready(sheets, drive, config, limit=0):
                     workdir / "output",
                 )
 
-                # 3. Nahrajeme oba výstupy.
+                # 3. Nahrajeme PNG na Drive.
                 fb_url = upload_png(
                     drive,
                     config["output_folder_id"],
@@ -668,21 +717,27 @@ def run_ready(sheets, drive, config, limit=0):
                     images["instagram"],
                 )
 
-            # 4. Zapíšeme výsledky do tabulky.
-            update_row(
-                sheets,
-                spreadsheet_id,
-                row_number,
-                {
-                    "status": "DONE",
-                    "fb_url": fb_url,
-                    "ig_url": ig_url,
-                    "error": "",
-                    "processed_at": datetime.now(
-                        timezone.utc
-                    ).isoformat(timespec="seconds"),
-                },
-            )
+                write_file_chips(
+                    sheets,
+                    spreadsheet_id,
+                    row_number,
+                    fb_url,
+                    ig_url,
+                )
+
+                # Aktualizujeme stav a čas.
+                update_row(
+                    sheets,
+                    spreadsheet_id,
+                    row_number,
+                    {
+                        "status": "DONE",
+                        "error": "",
+                        "processed_at": datetime.now(
+                            timezone.utc
+                        ).isoformat(timespec="seconds"),
+                    },
+                )
 
             print(f"Řádek {row_number}: DONE")
 
@@ -724,6 +779,48 @@ def run_ready(sheets, drive, config, limit=0):
     print(f"Zpracované řádky READY: {count}")
 
 
+
+def convert_existing_links_to_chips(sheets, spreadsheet_id):
+    sheet_id = get_tab_info(
+        sheets, spreadsheet_id
+    )["sheetId"]
+
+    response = sheets.spreadsheets().values().get(
+        spreadsheetId=spreadsheet_id,
+        range=sheet_range("K2:L"),
+    ).execute()
+
+    rows = response.get("values", [])
+    requests = []
+
+    for row_number, row in enumerate(rows, start=2):
+        for index, url in enumerate(row[:2]):
+            if not str(url).startswith(
+                "https://drive.google.com/"
+            ):
+                continue
+
+            requests.append(
+                make_file_chip(
+                    sheet_id,
+                    row_number,
+                    10 + index,
+                    url,
+                )
+            )
+
+    for start in range(0, len(requests), 100):
+        sheets.spreadsheets().batchUpdate(
+            spreadsheetId=spreadsheet_id,
+            body={
+                "requests": requests[start:start + 100]
+            },
+        ).execute()
+
+    print(f"Převedeno {len(requests)} odkazů na čipy.")
+
+
+
 # --------------------------------------------------
 # MAIN
 # --------------------------------------------------
@@ -749,6 +846,10 @@ def main():
 
     operation.add_argument(
         "--run", action="store_true"
+    )
+
+    operation.add_argument(
+        "--chips", action="store_true"
     )
 
     parser.add_argument(
@@ -782,6 +883,12 @@ def main():
 
     if args.migrate:
         migrate(
+            sheets,
+            config["spreadsheet_id"],
+        )
+    
+    elif args.chips:
+        convert_existing_links_to_chips(
             sheets,
             config["spreadsheet_id"],
         )
