@@ -1,1 +1,4 @@
 Pillow>=10.2,<13
+google-api-python-client>=2.100,<3
+google-auth>=2.20,<3
+google-auth-oauthlib>=1.1,<2

@@ -1,2 +1,10 @@
 /output
 /.venv
+__pycache__/
+*.pyc
+
+.secrets/
+config/google.json
+
+output/
+*.log
