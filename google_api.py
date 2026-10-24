@@ -1,5 +1,8 @@
 
-"""Přihlášení a vytvoření klientů Google Sheets a Drive."""
+"""OAuth pro lokální běh i Render Cron Job."""
+
+import os
+from pathlib import Path
 
 from google.auth.transport.requests import Request
 from google.oauth2.credentials import Credentials
@@ -9,65 +12,74 @@ from googleapiclient.discovery import build
 from renderer import BASE
 
 
-SECRETS = BASE / ".secrets"
-CLIENT_FILE = SECRETS / "credentials.json"
-TOKEN_FILE = SECRETS / "token.json"
-
 SCOPES = [
     "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/drive.file",
+    "https://www.googleapis.com/auth/drive.readonly",
 ]
+
+CLIENT_FILE = BASE / ".secrets/credentials.json"
+LOCAL_TOKEN_FILE = BASE / ".secrets/token.json"
+
+TOKEN_FILE = Path(
+    os.environ.get("GOOGLE_TOKEN_PATH")
+    or LOCAL_TOKEN_FILE
+)
 
 
 def authorize(interactive=False):
     credentials = None
 
-    if TOKEN_FILE.exists():
+    if TOKEN_FILE.is_file():
         credentials = Credentials.from_authorized_user_file(
-            str(TOKEN_FILE), SCOPES
+            str(TOKEN_FILE),
+            scopes=SCOPES,
         )
 
-    if not credentials or not credentials.valid:
-        if (
-            credentials
-            and credentials.expired
-            and credentials.refresh_token
-        ):
-            credentials.refresh(Request())
+    if credentials and credentials.valid:
+        return credentials
 
-        elif interactive:
-            if not CLIENT_FILE.exists():
-                raise FileNotFoundError(
-                    f"Chybí OAuth soubor: {CLIENT_FILE}"
-                )
+    if credentials and credentials.refresh_token:
+        credentials.refresh(Request())
 
-            flow = InstalledAppFlow.from_client_secrets_file(
-                str(CLIENT_FILE), SCOPES
+    elif interactive:
+        if not CLIENT_FILE.is_file():
+            raise FileNotFoundError(
+                f"Chybí OAuth klient: {CLIENT_FILE}"
             )
 
-            credentials = flow.run_local_server(
-                port=0,
-                access_type="offline",
-                prompt="consent",
-            )
+        flow = InstalledAppFlow.from_client_secrets_file(
+            str(CLIENT_FILE),
+            SCOPES,
+        )
 
-        else:
-            raise RuntimeError(
-                "Chybí přihlášení. Na PC spusť: "
-                "python google_sync.py --auth"
-            )
+        credentials = flow.run_local_server(
+            port=0,
+            access_type="offline",
+            prompt="consent",
+        )
 
-        SECRETS.mkdir(exist_ok=True)
+    else:
+        raise RuntimeError(
+            f"Chybí platný OAuth token: {TOKEN_FILE}. "
+            "Autorizaci proveď lokálně pomocí --auth."
+        )
+
+    # Lokální token ukládáme.
+    # Render používá zabezpečený soubor z /etc/secrets.
+    # Obnovený access token mu stačí v paměti.
+    if not os.environ.get("GOOGLE_TOKEN_PATH"):
+        TOKEN_FILE.parent.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
 
         TOKEN_FILE.write_text(
             credentials.to_json(),
             encoding="utf-8",
         )
 
-        try:
-            TOKEN_FILE.chmod(0o600)
-        except OSError:
-            pass
+        TOKEN_FILE.chmod(0o600)
 
     return credentials
 

@@ -1,5 +1,6 @@
+import os
 
-"""Propojení Rondel Generatoru s Google Sheets a Drive."""
+from renderer import BASE, FONT_PATH, render_event
 
 import argparse
 from datetime import datetime, timezone
@@ -18,6 +19,39 @@ from renderer import BASE, render_event
 
 CONFIG_PATH = BASE / "config/google.json"
 TAB = "Akce"
+
+
+def load_config():
+    spreadsheet_id = os.environ.get(
+        "GOOGLE_SPREADSHEET_ID", ""
+    ).strip()
+
+    output_folder_id = os.environ.get(
+        "GOOGLE_OUTPUT_FOLDER_ID", ""
+    ).strip()
+
+    # Render - údaje z environment variables
+    if spreadsheet_id and output_folder_id:
+        return {
+            "spreadsheet_id": spreadsheet_id,
+            "output_folder_id": output_folder_id,
+        }
+
+    # Lokální prostředí - původní google.json
+    if (
+        CONFIG_PATH.exists()
+        and not spreadsheet_id
+        and not output_folder_id
+    ):
+        return json.loads(
+            CONFIG_PATH.read_text(encoding="utf-8")
+        )
+
+    raise RuntimeError(
+        "Chybí konfigurace Google Sheets/Drive."
+    )
+
+
 
 # Nový sloupec přidáváme na konec kvůli kompatibilitě.
 HEADERS = [
@@ -699,6 +733,8 @@ def run_ready(sheets, drive, config, limit=0):
 
                 event["image_path"] = str(image_path)
 
+                ensure_font(drive)
+
                 images = render_event(
                     event,
                     workdir / "output",
@@ -820,6 +856,68 @@ def convert_existing_links_to_chips(sheets, spreadsheet_id):
     print(f"Převedeno {len(requests)} odkazů na čipy.")
 
 
+def ensure_font(drive):
+    # Na počítači už font existuje.
+    if FONT_PATH.is_file():
+        return
+
+    file_id = os.environ.get(
+        "GOOGLE_FONT_FILE_ID", ""
+    ).strip()
+
+    if not file_id:
+        raise FileNotFoundError(
+            "Chybí font a GOOGLE_FONT_FILE_ID."
+        )
+
+    metadata = drive.files().get(
+        fileId=file_id,
+        fields="size",
+        supportsAllDrives=True,
+    ).execute()
+
+    if int(metadata.get("size", 0)) > 2 * 1024 * 1024:
+        raise ValueError(
+            "Soubor fontu je větší než 2 MB."
+        )
+
+    FONT_PATH.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    temporary_path = FONT_PATH.with_suffix(".partial")
+
+    try:
+        request = drive.files().get_media(
+            fileId=file_id,
+            supportsAllDrives=True,
+        )
+
+        with temporary_path.open("wb") as file:
+            downloader = MediaIoBaseDownload(
+                file,
+                request,
+            )
+
+            done = False
+
+            while not done:
+                _, done = downloader.next_chunk()
+
+        # Ověříme, že jde o čitelný font.
+        from PIL import ImageFont
+
+        ImageFont.truetype(
+            str(temporary_path),
+            size=12,
+        )
+
+        temporary_path.replace(FONT_PATH)
+
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
 
 # --------------------------------------------------
 # MAIN
@@ -872,14 +970,7 @@ def main():
         setup(sheets, drive)
         return
 
-    if not CONFIG_PATH.exists():
-        raise FileNotFoundError(
-            "Chybí config/google.json. Spusť --setup."
-        )
-
-    config = json.loads(
-        CONFIG_PATH.read_text(encoding="utf-8")
-    )
+    config = load_config()
 
     if args.migrate:
         migrate(

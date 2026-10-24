@@ -1,10 +1,21 @@
-/output
-/.venv
+
+# Python
+.venv/
 __pycache__/
 *.pyc
 
+# Google OAuth
 .secrets/
 config/google.json
 
+# Fonty a soukromé fotografie
+assets/fonts/*.ttf
+assets/fonts/*.otf
+input/photos/
+
+# Vygenerované soubory
 output/
 *.log
+
+# Lokální konfigurace
+.env
