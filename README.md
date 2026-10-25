@@ -13,8 +13,6 @@ py -m venv .venv
 pip install -r requirements.txt
 ```
 
-**Font:** do složky `assets/fonts/` vložte `Trebuchet MS Bold.ttf` (přesně tento název). Není součástí balíčku; 
-
 **Linux / server:** `python3 -m venv .venv`, `source .venv/bin/activate`, a pak `pip install -r requirements.txt`.
 
 ## 2. První generování
