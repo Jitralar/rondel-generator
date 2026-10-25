@@ -1,4 +1,3 @@
-"""Generování plakátků PS Rondel – pouze Pillow, žádný Photoshop ani AI."""
 import json
 import math
 from pathlib import Path
