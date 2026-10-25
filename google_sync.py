@@ -1,6 +1,3 @@
-
-"""Propojení Rondel Generatoru s Google Sheets a Drive."""
-
 import argparse
 from datetime import datetime, timezone
 import json

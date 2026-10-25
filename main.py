@@ -1,4 +1,3 @@
-"""Spusť: python main.py   |   python main.py --event config/jina-akce.json"""
 import argparse
 import json
 from pathlib import Path
