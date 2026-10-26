@@ -6,10 +6,10 @@ services:
     region: frankfurt
     plan: 0.5c-512mb
 
-    schedule: "*/5 * * * *"
+    schedule: "7 * * * *"
 
     buildCommand: pip install -r requirements.txt
-    startCommand: python google_sync.py --run --limit 2
+    startCommand: python google_sync.py --run --limit 10
 
     envVars:
       - key: GOOGLE_TOKEN_PATH
